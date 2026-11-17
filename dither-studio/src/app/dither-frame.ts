@@ -5,6 +5,9 @@ import type {
   ToolcraftState,
 } from "@/toolcraft/runtime";
 
+import { applyEffectPixels, drawScreenTexture } from "./effect-kernel";
+import { effectTargets, getEffectPreset } from "./effect-presets";
+
 import { ditherPixels } from "./dither-kernel";
 import { rendererPipelineRegistration } from "./dither-pipeline";
 import { defaults, ditherTargets, maxGridEdge, sourceTarget } from "./dither-settings";
@@ -43,6 +46,9 @@ export function getDitherBounds(state: Readonly<ToolcraftState>): ToolcraftScene
 
 function readSettings(values: ToolcraftState["values"]) {
   return {
+    preset: String(values[effectTargets.preset] ?? "custom-dither"),
+    strength: Number(values[effectTargets.strength] ?? 100),
+    texture: Number(values[effectTargets.texture] ?? 50),
     algorithm: String(values[ditherTargets.algorithm] ?? defaults.algorithm),
     pixelSize: Number(values[ditherTargets.pixelSize] ?? defaults.pixelSize),
     contrast: Number(values[ditherTargets.contrast] ?? defaults.contrast),
@@ -62,6 +68,8 @@ export async function prepareDitherFrame(
 
   const image = await entry;
   const settings = readSettings(values);
+  const preset = getEffectPreset(settings.preset);
+  const customDither = preset.id === "custom-dither";
   const rotation = source.transform?.rotationDeg ?? 0;
   const flipX = source.transform?.flipHorizontal ? -1 : 1;
   const flipY = source.transform?.flipVertical ? -1 : 1;
@@ -69,7 +77,7 @@ export async function prepareDitherFrame(
   const fit = Math.min(frame.width / size.width, frame.height / size.height);
   const width = size.width * fit;
   const height = size.height * fit;
-  const cell = Math.max(settings.pixelSize, width / maxGridEdge, height / maxGridEdge);
+  const cell = Math.max(customDither ? settings.pixelSize : 1, width / maxGridEdge, height / maxGridEdge);
   const gridWidth = Math.max(1, Math.round(width / cell));
   const gridHeight = Math.max(1, Math.round(height / cell));
 
@@ -85,9 +93,26 @@ export async function prepareDitherFrame(
     sample.scale(flipX, flipY);
     const drawn = getRotatedSize(gridWidth, gridHeight, rotation);
     sample.drawImage(image, -drawn.width / 2, -drawn.height / 2, drawn.width, drawn.height);
+    sample.setTransform(1, 0, 0, 1, 0, 0);
     const pixels = sample.getImageData(0, 0, gridWidth, gridHeight);
-    ditherPixels(pixels, settings.algorithm, settings.contrast, settings.shadow, settings.highlight);
+    const original = new Uint8ClampedArray(pixels.data);
+    if (customDither) {
+      ditherPixels(pixels, settings.algorithm, settings.contrast, settings.shadow, settings.highlight);
+    } else {
+      applyEffectPixels(pixels, preset, { ...settings, strength: 100 });
+    }
     sample.putImageData(pixels, 0, 0);
+    if (preset.family === "ascii" || preset.family === "halftone") {
+      drawScreenTexture(sample, pixels, preset, settings.texture);
+    }
+    if (settings.strength < 100 && preset.family !== "original") {
+      const treated = sample.getImageData(0, 0, gridWidth, gridHeight);
+      const amount = settings.strength / 100;
+      for (let i = 0; i < treated.data.length; i++) {
+        treated.data[i] = original[i] * (1 - amount) + treated.data[i] * amount;
+      }
+      sample.putImageData(treated, 0, 0);
+    }
     return grid;
   };
 
@@ -97,6 +122,9 @@ export async function prepareDitherFrame(
         "source.transform": rotation + ":" + flipX + ":" + flipY,
         "grid.width": gridWidth,
         "grid.height": gridHeight,
+        [effectTargets.preset]: settings.preset,
+        [effectTargets.strength]: settings.strength,
+        [effectTargets.texture]: settings.texture,
         [ditherTargets.algorithm]: settings.algorithm,
         [ditherTargets.pixelSize]: settings.pixelSize,
         [ditherTargets.contrast]: settings.contrast,
@@ -106,7 +134,7 @@ export async function prepareDitherFrame(
     : compute();
 
   return (context: CanvasRenderingContext2D) => {
-    context.imageSmoothingEnabled = false;
+    context.imageSmoothingEnabled = !customDither && preset.family !== "pixel" && preset.family !== "dither";
     context.drawImage(grid, frame.x + (frame.width - width) / 2, frame.y + (frame.height - height) / 2, width, height);
   };
 }

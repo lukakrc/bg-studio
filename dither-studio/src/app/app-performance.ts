@@ -13,10 +13,10 @@ export const appPerformance = defineToolcraftPerformance({
     productRepresentation: "pixel",
     previewRenderer: "canvas-2d",
     exportRenderer: "canvas-2d",
-    fidelityRisks: ["Preview and export use the same nearest-neighbor dither grid."],
-    performanceRisks: ["Sequential diffusion cost grows with the sampled grid area."],
+    fidelityRisks: ["Preview and export share a bounded raster treatment; fine textures use the same deterministic grid."],
+    performanceRisks: ["Diffusion, refraction, sliding-window blur and color mapping scale with bounded grid area."],
     whyNotAlternativeStrategies: [
-      "Sequential error diffusion works directly on a bounded CPU pixel grid.",
+      "Error diffusion and combined material treatments use bounded CPU pixel grids with linear blur.",
       "A DOM or vector node per cell would multiply layout and paint work.",
     ],
   },

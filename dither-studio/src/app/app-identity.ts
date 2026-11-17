@@ -1,4 +1,4 @@
 export const appIdentity = {
   id: "dither-studio",
-  title: "Dither Studio",
+  title: "BG Studio",
 } as const;

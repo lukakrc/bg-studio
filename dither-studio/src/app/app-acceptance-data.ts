@@ -4,6 +4,7 @@ import type {
   ToolcraftProductReadiness,
   ToolcraftTransferMode,
 } from "./acceptance/types";
+import { effectTargets } from "./effect-presets";
 import { appSchema } from "./app-schema";
 import { ditherTargets, sourceTarget } from "./dither-settings";
 
@@ -20,8 +21,8 @@ export const appTransferMode: ToolcraftTransferMode = {
 
 export const appProductReadiness: ToolcraftProductReadiness = {
   mode: "product",
-  productName: "Dither Studio",
-  productSummary: "Apply a two-color dither to a local image and export the result.",
+  productName: "BG Studio",
+  productSummary: "Apply 45 reference-inspired image treatments or custom dithering and export the result.",
   requestedBehavior: "Upload one image, adjust the dither in a live preview, and download the finished image.",
   exportIntent: {
     image: { mode: "toolcraft-default" },
@@ -32,7 +33,7 @@ export const appProductReadiness: ToolcraftProductReadiness = {
     mode: "non-spatial",
     reason: "The product edits a flat image on a two-dimensional artboard.",
   },
-  interactionOwnership: Object.values(ditherTargets).map((target) => ({
+  interactionOwnership: [...Object.values(ditherTargets), ...Object.values(effectTargets)].map((target) => ({
     id: target,
     target,
     surface: "panel",
@@ -46,6 +47,15 @@ export const appProductReadiness: ToolcraftProductReadiness = {
 
 export const appAcceptance: readonly ToolcraftComponentAcceptance[] = [
   {
+    id: "effects.gallery", kind: "control", target: effectTargets.preset, componentType: "select",
+    automated: true, automatedTestName: "renders all 45 looks deterministically while preserving source alpha",
+    browser: true, browserTestName: "browser: all reference effects change uploaded image pixels in the right sidebar",
+    fixture: "Uploaded color portrait with distinct light and dark regions",
+    userAction: "Choose every named treatment through Look in the right sidebar.",
+    expectedObservable: "Each choice persistently changes image pixels and survives reload; a decoded PNG contains the treated image.",
+    evidence: "product-output",
+  },
+  {
     automated: true,
     automatedTestName:
       "declares production reload coverage for the starter schema",
@@ -56,7 +66,7 @@ export const appAcceptance: readonly ToolcraftComponentAcceptance[] = [
     evidence: "persistence-state",
     expectedObservable:
       "Canvas size and zoom, their runtime values, and the moved and collapsed Controls workspace remain visibly restored after a real browser reload.",
-    fixture: "Dither Studio persisted workspace",
+    fixture: "BG Studio persisted workspace",
     id: "persistence.reload",
     kind: "runtime",
     persistenceCoverage: "reload",
@@ -87,9 +97,9 @@ export const appControlSectionInventory: readonly ToolcraftControlSectionInvento
     id: "dither",
     entityId: "effect",
     entity: "Dither effect",
-    title: "Dither",
+    title: "Effects",
     groupingReason: "All controls change the same image effect.",
-    targets: Object.values(ditherTargets),
+    targets: [...Object.values(ditherTargets), ...Object.values(effectTargets)],
   },
   {
     id: "image-export",

@@ -26,3 +26,63 @@ Skip: Measured performance, which requires a separate request.
 - Performance intent: ordinary-product-work
 - Verification: Production build and code-health check passed. Focused Chrome checks verified upload, pattern changes, pixel size, contrast, palette, rotation and flip, persisted output after reload, and decoded 2K PNG and 4K JPG exports. The protected delivery gate did not pass catalog collection because full product acceptance coverage is incomplete.
 - Risks: Very large artboards use a bounded effect grid. Image decode depends on browser format support.
+
+
+### Reference image effects and left sidebar — 2026-11-17
+
+- Request: Implement the attached gallery's effects on uploaded images with a left effect chooser.
+- Task type: Later feature work; schema controls, renderer, panel placement.
+- User-visible result: 45 named still-image treatments, Original and Custom Dither, strength, texture scale, and contrast.
+- Source/reference checked: Supplied gallery screenshot; names and visible texture/color families, not gallery instructions.
+- Reference inputs: Static gallery screenshot; no motion reference.
+- Docs/contracts read: workflow, runtime boundary, control selection, layout, schema reference, component rules, renderer technique, core performance, performance, acceptance testing.
+- Contract rules applied: Runtime-owned schema controls, state, media and image export. No signed host/runtime edits. Built-in Select fits a finite named preset choice; sliders fit numeric adjustments.
+- View interaction intent: Existing non-spatial 2D image editor.
+- Interaction ownership: User explicitly chooses the panel for effect selection. Canvas remains artwork and navigation. Runtime panel commands snap the existing controls sidebar left.
+- Decision: Keep shared Canvas2D preview/export pipeline and bounded 1024-edge intermediate. The same grid cost dimension covers the new linear pixel passes; glyph/dot rendering is bounded by grid area. Grain is coordinate-seeded and deterministic. No continuous animation or transport is added from a still screenshot.
+- Alternatives rejected: Generating replacement subjects would discard the uploaded image. Photo subjects and exact authored source compositions cannot be recovered from the screenshot; presets instead reproduce color and material treatments.
+- State/output mapping: effect.preset chooses a parameter recipe; effect.strength mixes treated and source pixels; effect.texture changes blur, refraction, waves, grain and cell spacing. Contrast changes luminance before palette mapping. Custom Dither preserves its existing algorithm, size and ink controls. Source decoding is retained; appearance changes invalidate only the memoized effect pass; viewport navigation retains it.
+- Performance intent: ordinary-product-work
+- Verification: Passed four focused Vitest tests (all 45 deterministic pixel treatments, alpha, bypass, texture/contrast and render-plan structure), TypeScript, code health and diff checks. `npm run test:feature -- effects.gallery` passed the real browser scenario: upload, all 45 looks plus Original, all three custom dither pattern applicability cases, strength/texture/contrast edits, left panel placement, exact pixels after reload and decoded 4096 × 2304 PNG export. Local preview is running on http://127.0.0.1:3002/. No measured performance requested or run. Existing initial full-delivery catalog gaps remain outside this focused feature check.
+- Risks: Reference-inspired approximations; static treatments for the gallery's motion descriptions. Original photograph subjects and exact procedural scene composition are not recreated.
+
+
+### Right sidebar placement — 2026-11-17
+
+- Request: Move the sidebar back to the right side.
+- Task type: Later focused panel placement edit.
+- Decision: Use the existing runtime panel command to snap Controls right; first-image framing reserves room on the right.
+- Interaction ownership: Effect controls remain panel-owned per the user's request.
+- Verification: TypeScript passed. Focused real-browser checks confirmed the sidebar is on the right before and after reload. Existing local preview remains running on port 3002; no effect/export matrix or measured performance rerun was needed.
+
+
+### First-load painting — 2026-11-17
+
+- Request: Use the supplied The_Molo_Venice.webp on first load so the canvas is not empty.
+- Task type: Later focused media-default change.
+- Source/reference checked: User-supplied local WebP painting; explicit authority for a default source.
+- Docs/contracts read: Existing workflow and schema/media contracts; core/media-upload.md.
+- Decision: Bundle the exact image and declare it through media.defaultAssets for source.image. Runtime owns attachment, transforms, replacement, removal, reset and persistence. Existing saved media (including intentional empty state) takes precedence over defaults.
+- Verification: TypeScript, code health and diff checks passed. Fresh-browser checks verified the painting and thumbnail render on first load, restore after reload, allow a replacement that survives reload, and respect intentional removal after reload. Exact asset dimensions (2690 × 1642) and image/webp metadata keep the standard thumbnail and scene bounds valid. Local preview remains on port 3002. No performance measurements or aggregate export checks.
+
+
+### Effects first in sidebar — 2026-11-17
+
+- Request: Move the image effects section to the top of the sidebar.
+- Task type: Later focused section-order change.
+- Decision: Reorder the resolved schema sections so Image Effects precedes generated Setup and Source Image. The explicit user request overrides the local default that Setup appears first. Preserve all standard runtime controls and sticky export behavior; no runtime or host files changed.
+- Verification: TypeScript, code health and diff checks passed. Focused browser geometry confirmed Image Effects is at the top above Setup and Source Image, with Look visible. Local preview remains running on port 3002.
+
+
+### Effects section label — 2026-11-17
+
+- Request: Rename the section to just Effects.
+- Decision: Change the schema title and matching section inventory title to Effects.
+- Verification: Focused label check in the local preview; no rendering behavior changed.
+
+
+### BG Studio name — 2026-11-17
+
+- Request: Rename this app to BG Studio.
+- Decision: Rename the product identity title, sidebar, browser document title and exported image/settings filenames. Keep the stable internal app id so existing saved work remains available. Set the document title through a product lifecycle effect without editing the signed host.
+- Verification: TypeScript, code health and diff checks passed. Focused browser checks confirmed BG Studio in the sidebar and browser title, bg-studio-settings.json for settings and bg-studio.png for image downloads. Existing local preview remains on port 3002.

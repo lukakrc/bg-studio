@@ -9,6 +9,8 @@ import {
 } from "@/toolcraft/runtime/react";
 import { shouldIncludeToolcraftPreviewBackground } from "@/toolcraft/runtime";
 
+import { appIdentity } from "./app-identity";
+
 import { prepareDitherFrame, retainDitherSource, selectDitherSource } from "./dither-frame";
 import styles from "./dither-preview.module.css";
 
@@ -30,6 +32,21 @@ export function DitherPreview() {
   const pipeline = useToolcraftPipeline();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hasFramedSource = useRef(false);
+
+  useEffect(() => {
+    document.title = appIdentity.title;
+  }, []);
+
+  useEffect(() => {
+    // Place after the runtime panel completes its first viewport measurement.
+    let placementFrame = 0;
+    const frame = requestAnimationFrame(() => {
+      placementFrame = requestAnimationFrame(() => {
+        dispatch({ type: "panels.update", panelId: "controls", patch: { snapEdge: "right", offset: { x: 0, y: 0 } } });
+      });
+    });
+    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(placementFrame); };
+  }, [dispatch]);
 
   useEffect(() => {
     if (resource && url) return retainDitherSource(resource, url);
@@ -88,7 +105,7 @@ export function DitherPreview() {
       style={{ backgroundColor: background }}
       data-toolcraft-product-output=""
       role="img"
-      aria-label={source ? "Dithered preview of " + source.fileName : "Image preview"}
+      aria-label={source ? "Effect preview of " + source.fileName : "Image preview"}
     />
   );
 }

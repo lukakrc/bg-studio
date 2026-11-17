@@ -12,7 +12,7 @@ export const appComposition: ToolcraftAppComposition = {
   sceneBoundsProvider: ({ state }) => getDitherBounds(state),
   rendererPipelineRegistration,
   exportRenderer: {
-    baseFileName: "dither-studio",
+    baseFileName: "bg-studio",
     async renderFrame({ context, frame, rendererPipeline, state }) {
       const source = selectDitherSource(state);
       if (!source) throw new Error("Add an image before exporting.");
