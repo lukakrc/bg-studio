@@ -1,7 +1,7 @@
 {
   // Cloudflare Workers config: serves the Vite build in ./dist as a static SPA
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "design-sak",
+  "name": "bg-studio",
   "compatibility_date": "2026-11-17",
   "workers_dev": true,
   "preview_urls": true,
