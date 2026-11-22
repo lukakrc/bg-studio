@@ -36,10 +36,17 @@ function getRotatedSize(width: number, height: number, rotation: number) {
   return rotation % 180 === 0 ? { width, height } : { width: height, height: width };
 }
 
+export function getDitherImageSize(source: ToolcraftImageAsset) {
+  if (!source.size) return undefined;
+  const { width, height } = getRotatedSize(source.size.width, source.size.height, source.transform?.rotationDeg ?? 0);
+  return { width, height, unit: "px" as const };
+}
+
 export function getDitherBounds(state: Readonly<ToolcraftState>): ToolcraftSceneRect[] {
   const source = selectDitherSource(state);
-  if (!source?.size) return [];
-  const { width, height } = getRotatedSize(source.size.width, source.size.height, source.transform?.rotationDeg ?? 0);
+  const size = source ? getDitherImageSize(source) : undefined;
+  if (!size) return [];
+  const { width, height } = size;
   // Whole-pixel edges keep the preview and the outward-rounded export frame identical.
   return [{ x: Math.round(-width / 2), y: Math.round(-height / 2), width, height }];
 }
@@ -133,7 +140,7 @@ export async function prepareDitherFrame(
       }, compute)
     : compute();
 
-  return (context: CanvasRenderingContext2D) => {
+  return (context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) => {
     context.imageSmoothingEnabled = !customDither && preset.family !== "pixel" && preset.family !== "dither";
     context.drawImage(grid, frame.x + (frame.width - width) / 2, frame.y + (frame.height - height) / 2, width, height);
   };

@@ -1,0 +1,22 @@
+.lookPreview {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  align-self: center;
+  border-radius: 5px;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.lookPreview:first-child {
+  margin-inline-end: 2px;
+}
+
+
+.lookTrigger.lookTrigger {
+  height: 46px;
+}
+
+.lookOption.lookOption {
+  min-height: 44px;
+}

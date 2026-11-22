@@ -86,3 +86,71 @@ Skip: Measured performance, which requires a separate request.
 - Request: Rename this app to BG Studio.
 - Decision: Rename the product identity title, sidebar, browser document title and exported image/settings filenames. Keep the stable internal app id so existing saved work remains available. Set the document title through a product lifecycle effect without editing the signed host.
 - Verification: TypeScript, code health and diff checks passed. Focused browser checks confirmed BG Studio in the sidebar and browser title, bg-studio-settings.json for settings and bg-studio.png for image downloads. Existing local preview remains on port 3002.
+
+### Clipboard export — 2026-11-22
+
+- Request: Include copy to clipboard as an export option.
+- Task type: Later focused export action.
+- Decision: Add a secondary sticky panel action that copies a PNG at the selected Image Export resolution. The action uses the shared dither renderer, follows finite canvas or infinite scene bounds, and respects the Background setting. PNG keeps the clipboard payload compatible even when the download format is JPG.
+- Verification: TypeScript and code health passed. A focused Chromium test read and decoded the real clipboard payload at 2048 × 1152 with JPG selected for downloads. The repository Playwright reporter could not load the existing WebP import, so the clipboard test ran against the live preview with a focused configuration.
+
+### Source-native canvas — 2026-11-22
+
+- Request: Always match the canvas dimensions to the uploaded image.
+- Task type: Later focused canvas sizing and media lifecycle change.
+- Decision: Use the runtime's intrinsic-media sizing so an upload and its dimensions commit together. Reconcile restored workspaces and quarter-turn rotation through the canvas settings command without adding an undo step. Image Export resolution still scales the image proportionally.
+- Verification: The focused reducer test covers upload and undo. Chromium verified the default image, differently sized replacements, rotation, undo and redo, reload, and clipboard output at the source aspect ratio. TypeScript and code health passed. The signed template persistence test still expects the former editable width control.
+
+### Remove Setup from the sidebar — 2026-11-22
+
+- Request: Remove the redundant Setup block highlighted in the browser comment.
+- Decision: Hide the generated Setup section through the resolved section visibility condition. Its definitions still supply runtime defaults and restore existing workspace settings. Image controls and export actions remain available.
+- Verification: TypeScript and code health passed. Chromium verified the Setup actions are absent, source replacement and canvas sizing still work, and the Copy action still produces a PNG at the selected export resolution.
+
+### Arrow keys for Look — 2026-11-22
+
+- Request: Switch between the Look options using Up and Down.
+- Decision: When the closed Look control has focus, use the existing preset order and Toolcraft value command to apply the adjacent look. Stop at the first and last options. The open menu retains its usual keyboard navigation.
+- Verification: TypeScript and code health passed. Chromium verified both arrow directions, focus retention, the first-option boundary, and keyboard selection from the open menu.
+
+### Click numeric Effects values to reset — 2026-11-22
+
+- Request: Clicking the highlighted Strength, Texture scale, and Contrast numbers should restore their defaults.
+- Decision: Send the runtime's single-target reset command when a pointer clicks one of the three readouts. Enter still opens the built-in editor for exact numeric entry.
+- Verification: Chromium confirmed each readout resets without opening an input and Enter still focuses the editor. TypeScript, code health, and diff checks passed.
+
+### BG Studio icon — 2026-11-22
+
+- Request: Design a minimalist icon and place it in the browser tab and before the sidebar title.
+- Decision: Use one compact dither-grid mark for both placements. Attach it to the existing title from app code so it is restored when the runtime remounts the header.
+- Verification: Chromium confirmed the shared asset loads in both placements, with the icon before BG Studio at 18 px. The mark survives a controls reset and page reload. TypeScript, code health, and diff checks passed.
+
+### Align the sidebar icon and title — 2026-11-22
+
+- Request: Vertically center the icon and title in the sidebar header.
+- Decision: Use a centered flex row with the existing 6 px gap.
+- Verification: In Chromium, the icon, title text, and header shared the same measured vertical center before and after a controls reset. TypeScript, code health, and diff checks passed.
+
+### Look previews — 2026-11-22
+
+- Request: Add an image or icon before each Look name so effects can be compared before selecting one.
+- Decision: Render a shared sample through each preset at its default settings and cache the small swatches. Show the same swatch beside the current Look. Keep the built-in dropdown and keyboard navigation.
+- Verification: Chromium displayed 47 distinct swatches and updated the selected swatch after mouse and arrow-key changes. Inspected the dropdown at the original 1117 × 989 viewport. TypeScript, code health, and diff checks passed.
+
+### Larger Look picker — 2026-11-22
+
+- Request: Make the dropdown, its items, and the thumbnails taller.
+- Decision: Set the closed Look control to 46 px, each option row to at least 44 px, and the swatches to 32 × 32 px.
+- Verification: Chromium measured all 47 rows and verified mouse and arrow-key selection. TypeScript, code health, and diff checks passed.
+
+### Frame each uploaded image — 2026-11-22
+
+- Request: Scale each new image to fill the visible canvas.
+- Decision: Center and zoom the source-native canvas into the available viewport after each import, including same-file replacements. Preserve aspect ratio, account for the desktop sidebar, and keep the runtime's viewport zoom limits. Restore saved framing on load.
+- Verification: Chromium measured the frame after landscape and portrait uploads and after reuploading the same file following manual zoom. Canvas dimensions, rotation history, and reload were also checked.
+
+### Keep the zoom percentage clear of the toolbar icons — 2026-11-22
+
+- Request: Fix the zoom percentage overlapping nearby toolbar icons after an upload.
+- Decision: Round the displayed percentage to a whole number while keeping the exact zoom for canvas fitting.
+- Verification: Chromium checked the whole-number readout, its position between the zoom buttons, and the original image fitting behavior. TypeScript, code health, and diff checks passed.

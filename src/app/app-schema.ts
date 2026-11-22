@@ -20,7 +20,7 @@ const studioSchema = defineToolcraft({
   canvas: {
     enabled: true,
     upload: true,
-    sizing: { mode: "editable-output" },
+    sizing: { mode: "intrinsic-media" },
     renderScale: true,
   },
   media: {
@@ -197,6 +197,7 @@ const studioSchema = defineToolcraft({
               target: "actions.output",
               applicability: always,
               actions: [
+                { label: "Copy", value: "copy.png", role: "copy-output", icon: "copy", variant: "outline" },
                 { label: "Export PNG", value: "export.png", role: "export-image", icon: "upload-simple", variant: "default" },
               ],
             },
@@ -209,7 +210,7 @@ const studioSchema = defineToolcraft({
 });
 
 
-// The requested workflow puts effects before the runtime's generated Setup block.
+// Keep Setup defaults available to the runtime while hiding its sidebar section.
 export const appSchema = {
   ...studioSchema,
   panels: {
@@ -218,7 +219,13 @@ export const appSchema = {
       ...studioSchema.panels.controls!,
       sections: [
         ...studioSchema.panels.controls!.sections.filter((section) => section.id === "dither"),
-        ...studioSchema.panels.controls!.sections.filter((section) => section.id !== "dither"),
+        ...studioSchema.panels.controls!.sections
+          .filter((section) => section.id !== "dither")
+          .map((section) =>
+            section.id === "runtime.setup"
+              ? { ...section, visibleWhen: { target: "runtime.settingsTransfer", oneOf: [] } }
+              : section,
+          ),
       ],
     },
   },

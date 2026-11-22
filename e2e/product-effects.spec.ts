@@ -56,7 +56,7 @@ test("browser: all reference effects change uploaded image pixels in the right s
   // Restore practical settings before checking persistence and export.
   for (const [target, value] of [["effect.strength", "100"], ["effect.texture", "50"], ["dither.contrast", "100"]]) {
     const control = page.locator(`[data-toolcraft-control-target="${target}"]`);
-    await control.getByRole("button", { name: /^Edit / }).click();
+    await control.getByRole("button", { name: /^Edit / }).press("Enter");
     await control.getByRole("textbox").fill(value);
     await control.getByRole("textbox").press("Enter");
   }
@@ -85,6 +85,6 @@ test("browser: all reference effects change uploaded image pixels in the right s
     return { width: bitmap.width, height: bitmap.height, alpha: p[3] };
   }, bytes.toString("base64"));
   expect(decoded.width).toBe(4096);
-  expect(decoded.height).toBe(2304);
+  expect(decoded.height).toBe(3072);
   expect(decoded.alpha).toBeGreaterThan(0);
 });

@@ -4,3 +4,13 @@
   height: 100%;
   pointer-events: none;
 }
+
+.panelTitle:has(> .panelIcon) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.panelIcon {
+  flex: none;
+}
