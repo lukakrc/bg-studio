@@ -5,13 +5,13 @@ import type {
   ToolcraftState,
 } from "@/toolcraft/runtime";
 
-import { applyEffectPixels, drawScreenTexture } from "./effect-kernel";
-import { effectTargets, getEffectPreset } from "./effect-presets";
+import { renderLook } from "./effect-kernel";
+import { customDitherId, effectDefaults, effectTargets, getEffectPreset } from "./effect-presets";
 
-import { ditherPixels } from "./dither-kernel";
 import { rendererPipelineRegistration } from "./dither-pipeline";
 import { defaults, ditherTargets, maxGridEdge, sourceTarget } from "./dither-settings";
 
+/** Decoded images keyed by media resource, kept alive while the preview shows them. */
 const retainedSources = new Map<string, Promise<HTMLImageElement>>();
 
 export function retainDitherSource(resource: string, url: string): () => void {
@@ -53,9 +53,9 @@ export function getDitherBounds(state: Readonly<ToolcraftState>): ToolcraftScene
 
 function readSettings(values: ToolcraftState["values"]) {
   return {
-    preset: String(values[effectTargets.preset] ?? "custom-dither"),
-    strength: Number(values[effectTargets.strength] ?? 100),
-    texture: Number(values[effectTargets.texture] ?? 50),
+    preset: String(values[effectTargets.preset] ?? effectDefaults.preset),
+    strength: Number(values[effectTargets.strength] ?? effectDefaults.strength),
+    texture: Number(values[effectTargets.texture] ?? effectDefaults.texture),
     algorithm: String(values[ditherTargets.algorithm] ?? defaults.algorithm),
     pixelSize: Number(values[ditherTargets.pixelSize] ?? defaults.pixelSize),
     contrast: Number(values[ditherTargets.contrast] ?? defaults.contrast),
@@ -64,6 +64,10 @@ function readSettings(values: ToolcraftState["values"]) {
   };
 }
 
+/**
+ * Renders the look for `source` into a cached low-resolution grid and returns a draw
+ * function that paints it, fitted and centred, into `frame` on any 2D context.
+ */
 export async function prepareDitherFrame(
   frame: ToolcraftSceneRect,
   source: ToolcraftImageAsset,
@@ -76,7 +80,7 @@ export async function prepareDitherFrame(
   const image = await entry;
   const settings = readSettings(values);
   const preset = getEffectPreset(settings.preset);
-  const customDither = preset.id === "custom-dither";
+  const customDither = preset.id === customDitherId;
   const rotation = source.transform?.rotationDeg ?? 0;
   const flipX = source.transform?.flipHorizontal ? -1 : 1;
   const flipY = source.transform?.flipVertical ? -1 : 1;
@@ -103,16 +107,9 @@ export async function prepareDitherFrame(
     sample.setTransform(1, 0, 0, 1, 0, 0);
     const pixels = sample.getImageData(0, 0, gridWidth, gridHeight);
     const original = new Uint8ClampedArray(pixels.data);
-    if (customDither) {
-      ditherPixels(pixels, settings.algorithm, settings.contrast, settings.shadow, settings.highlight);
-    } else {
-      applyEffectPixels(pixels, preset, { ...settings, strength: 100 });
-    }
-    sample.putImageData(pixels, 0, 0);
-    if (preset.family === "ascii" || preset.family === "halftone") {
-      drawScreenTexture(sample, pixels, preset, settings.texture);
-    }
+    renderLook(sample, pixels, preset, settings);
     if (settings.strength < 100 && preset.family !== "original") {
+      // Blend the full-strength look back toward the untouched source.
       const treated = sample.getImageData(0, 0, gridWidth, gridHeight);
       const amount = settings.strength / 100;
       for (let i = 0; i < treated.data.length; i++) {

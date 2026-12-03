@@ -154,3 +154,15 @@ Skip: Measured performance, which requires a separate request.
 - Request: Fix the zoom percentage overlapping nearby toolbar icons after an upload.
 - Decision: Round the displayed percentage to a whole number while keeping the exact zoom for canvas fitting.
 - Verification: Chromium checked the whole-number readout, its position between the zoom buttons, and the original image fitting behavior. TypeScript, code health, and diff checks passed.
+
+### Liquid glass icon — 2026-12-03
+
+- Request: Replace the logo and favicon with a modern, orange, 3D glass-style icon on a 3×3 grid.
+- Decision: Draw the icon as an SVG: an orange gradient tile with a glossy sheen and rim, plus a 3×3 grid of glass beads that shrink toward the bottom-right. Use it for the favicon, declared in `index.html` so it shows before scripts load, and for the controls panel icon. Remove the old PNG.
+- Verification: Production build passed. TypeScript and code health checks passed.
+
+### Code cleanup — 2026-12-03
+
+- Request: Refactor and polish the code.
+- Decision: No user-visible change. Move the shared pixel math (color parsing, luminance, contrast, Bayer thresholds) into `pixel-math.ts`. Route both the canvas render and the Look thumbnails through one `renderLook` function. Share the Look defaults and the Custom Dither id between the schema and the renderers, and name the schema's repeated applicability rules. Move the runtime UI patches out of `DitherPreview` into one hook per patch in `studio-chrome.ts`, and name the viewport-fit and backing-ratio calculations.
+- Verification: A temporary test compared the old and new kernels on every look, three texture values, three contrast values and all three dither patterns, and the output was byte-identical. TypeScript, code health and the production build passed. Vitest showed the same 10 pre-existing starter-contract failures before and after the change.

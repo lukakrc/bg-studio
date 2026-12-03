@@ -1,15 +1,16 @@
 import { useEffect } from "react";
 
-import { ditherPixels } from "./dither-kernel";
 import { defaults } from "./dither-settings";
-import { applyEffectPixels, drawScreenTexture } from "./effect-kernel";
-import { effectPresets, effectTargets, type EffectPreset } from "./effect-presets";
+import { renderLook, type LookSettings } from "./effect-kernel";
+import { effectDefaults, effectPresets, effectTargets, type EffectPreset } from "./effect-presets";
 import styles from "./look-previews.module.css";
 
 const previewSize = 64;
 const previewSelector = "canvas[data-bg-look-preview]";
 const presetsByName = new Map(effectPresets.map((preset) => [preset.name, preset]));
+const previewSettings: LookSettings = { ...defaults, texture: effectDefaults.texture };
 
+/** Paints the small landscape every look thumbnail is rendered from. */
 function makeSample(context: CanvasRenderingContext2D) {
   const gradient = context.createLinearGradient(0, 0, previewSize, previewSize);
   gradient.addColorStop(0, "#19274d");
@@ -31,6 +32,7 @@ function makeSample(context: CanvasRenderingContext2D) {
   return context.getImageData(0, 0, previewSize, previewSize);
 }
 
+/** Decorates the Look select trigger and its options with live thumbnails of each look. */
 export function useLookPreviews() {
   useEffect(() => {
     const sampleCanvas = document.createElement("canvas");
@@ -55,15 +57,7 @@ export function useLookPreviews() {
       let preview = previews.get(preset.id);
       if (!preview) {
         const pixels = new ImageData(new Uint8ClampedArray(sample.data), previewSize, previewSize);
-        if (preset.id === "custom-dither") {
-          ditherPixels(pixels, defaults.algorithm, defaults.contrast, defaults.shadow, defaults.highlight);
-        } else {
-          applyEffectPixels(pixels, preset, { strength: 100, texture: 50, contrast: 100 });
-        }
-        context.putImageData(pixels, 0, 0);
-        if (preset.family === "ascii" || preset.family === "halftone") {
-          drawScreenTexture(context, pixels, preset, 50);
-        }
+        renderLook(context, pixels, preset, previewSettings);
         preview = document.createElement("canvas");
         preview.width = preview.height = previewSize;
         preview.getContext("2d")?.drawImage(canvas, 0, 0);
