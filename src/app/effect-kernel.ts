@@ -1,16 +1,21 @@
-import type { EffectPreset } from "./effect-presets";
+import { ditherPixels } from "./dither-kernel";
+import { customDitherId, hasScreenTexture, type EffectPreset } from "./effect-presets";
+import { applyContrast, bayerThreshold, clamp01, luminance, parseColor } from "./pixel-math";
 
 export type EffectSettings = { strength: number; texture: number; contrast: number };
-const clamp = (v: number) => Math.max(0, Math.min(255, v));
+export type LookSettings = Omit<EffectSettings, "strength"> & { algorithm: string; shadow: string; highlight: string };
+
+const fallbackPalette = ["#101020", "#7788aa", "#ffffff"];
+const asciiRamp = " .,:;i1tfLCG08@";
+
+const clampByte = (v: number) => Math.max(0, Math.min(255, v));
+/** Maps the 0–100 texture slider to the multiplier every treatment scales its features by. */
+const textureScale = (texture: number) => 0.35 + texture / 65;
 const noise = (x: number, y: number) => {
   let n = Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263);
   n = Math.imul(n ^ (n >>> 13), 1274126177);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295 - 0.5;
 };
-export function parseColor(hex: string): number[] {
-  const n = Number.parseInt(hex.slice(1), 16);
-  return [n >> 16, (n >> 8) & 255, n & 255];
-}
 
 // Sliding-window separable blur keeps work linear in image area for every radius.
 function blurPixels(data: Uint8ClampedArray, width: number, height: number, radius: number) {
@@ -49,14 +54,13 @@ export function applyEffectPixels(image: ImageData, preset: EffectPreset, settin
   const { data, width, height } = image;
   const original = new Uint8ClampedArray(data);
   const scale = Math.min(width, height) / 700;
-  const texture = 0.35 + settings.texture / 65;
+  const texture = textureScale(settings.texture);
   const blurred = blurPixels(original, width, height, Math.round((preset.blur ?? 0) * texture * scale));
-  const palette = (preset.palette ?? ["#101020", "#7788aa", "#ffffff"]).map(parseColor);
+  const palette = (preset.palette ?? fallbackPalette).map(parseColor);
   const amount = settings.strength / 100;
   const cell = Math.max(2, Math.round(6 * texture * scale));
   const ribs = Math.max(3, 16 * texture * scale);
   const chroma = (preset.chroma ?? 0) * texture * scale;
-  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const at = (x: number, y: number) => (Math.max(0, Math.min(height - 1, Math.round(y))) * width + Math.max(0, Math.min(width - 1, Math.round(x)))) * 4;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -84,12 +88,11 @@ export function applyEffectPixels(image: ImageData, preset: EffectPreset, settin
       const red = blurred[at(sx + chroma, sy)];
       const green = blurred[source + 1];
       const blue = blurred[at(sx - chroma, sy) + 2];
-      let luma = (red * 0.2126 + green * 0.7152 + blue * 0.0722) / 255;
-      luma = Math.max(0, Math.min(1, (luma - 0.5) * settings.contrast / 100 + 0.5));
-      if (preset.family === "light") luma = Math.max(0, Math.min(1, luma + Math.sin(nx * 8 + ny * 5) * 0.18));
-      if (preset.family === "mesh") luma = Math.max(0, Math.min(1, luma + Math.sin(nx * 6) * Math.cos(ny * 5) * 0.12));
+      let luma = applyContrast(luminance(red, green, blue), settings.contrast);
+      if (preset.family === "light") luma = clamp01(luma + Math.sin(nx * 8 + ny * 5) * 0.18);
+      if (preset.family === "mesh") luma = clamp01(luma + Math.sin(nx * 6) * Math.cos(ny * 5) * 0.12);
       if (preset.family === "dither") {
-        const threshold = (bayer[(Math.floor(y / cell) % 4) * 4 + Math.floor(x / cell) % 4] + 0.5) / 16;
+        const threshold = bayerThreshold(Math.floor(x / cell), Math.floor(y / cell));
         luma = Math.min(2, Math.floor(luma * 2 + threshold)) / 2;
       }
       const stop = Math.min(palette.length - 2, Math.floor(luma * (palette.length - 1)));
@@ -100,7 +103,7 @@ export function applyEffectPixels(image: ImageData, preset: EffectPreset, settin
         const mapped = palette[stop][c] * (1 - fraction) + palette[stop + 1][c] * fraction;
         // A little source color preserves recognizable detail in photographic treatments.
         const color = (mapped * 0.85 + [red, green, blue][c] * 0.15) * ribShade + grain;
-        data[i + c] = clamp(original[i + c] * (1 - amount) + color * amount);
+        data[i + c] = clampByte(original[i + c] * (1 - amount) + color * amount);
       }
       // Keep the source silhouette and transparency stable through every treatment.
       data[i + 3] = original[i + 3];
@@ -108,32 +111,51 @@ export function applyEffectPixels(image: ImageData, preset: EffectPreset, settin
   }
 }
 
+/** Redraws the grid as ASCII glyphs or halftone dots sampled from `image`. */
 export function drawScreenTexture(context: CanvasRenderingContext2D, image: ImageData, preset: EffectPreset, texture: number) {
   const { width, height, data } = image;
   const scale = Math.min(width, height) / 700;
-  const step = Math.max(3, Math.round((preset.family === "ascii" ? 8 : 7) * (0.35 + texture / 65) * scale));
+  const step = Math.max(3, Math.round((preset.family === "ascii" ? 8 : 7) * textureScale(texture) * scale));
   const paper = preset.family === "ascii" ? (preset.palette?.[0] ?? "#050810") : (preset.palette?.[2] ?? "#fffdf4");
   context.clearRect(0, 0, width, height);
   context.font = `${step}px monospace`;
   context.textBaseline = "top";
-  const chars = " .,:;i1tfLCG08@";
   for (let y = 0; y < height; y += step) {
     for (let x = 0; x < width; x += step) {
       const i = (Math.min(height - 1, y + Math.floor(step / 2)) * width + Math.min(width - 1, x + Math.floor(step / 2))) * 4;
       if (!data[i + 3]) continue;
-      const luminance = (data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722) / 255;
+      const tone = luminance(data[i], data[i + 1], data[i + 2]);
       context.globalAlpha = data[i + 3] / 255;
       context.fillStyle = paper;
       context.fillRect(x, y, step, step);
       context.fillStyle = `rgb(${data[i]},${data[i + 1]},${data[i + 2]})`;
       if (preset.family === "ascii") {
-        context.fillText(chars[Math.min(chars.length - 1, Math.floor(luminance * chars.length))], x, y);
+        context.fillText(asciiRamp[Math.min(asciiRamp.length - 1, Math.floor(tone * asciiRamp.length))], x, y);
       } else {
         context.beginPath();
-        context.arc(x + step / 2, y + step / 2, step * (0.18 + (1 - luminance) * 0.42), 0, Math.PI * 2);
+        context.arc(x + step / 2, y + step / 2, step * (0.18 + (1 - tone) * 0.42), 0, Math.PI * 2);
         context.fill();
       }
     }
   }
   context.globalAlpha = 1;
+}
+
+/**
+ * Applies a look at full strength to `pixels` and paints the result into `context`,
+ * whose canvas must match the pixel grid. Callers blend partial strength themselves.
+ */
+export function renderLook(
+  context: CanvasRenderingContext2D,
+  pixels: ImageData,
+  preset: EffectPreset,
+  settings: LookSettings,
+): void {
+  if (preset.id === customDitherId) {
+    ditherPixels(pixels, settings.algorithm, settings.contrast, settings.shadow, settings.highlight);
+  } else {
+    applyEffectPixels(pixels, preset, { ...settings, strength: 100 });
+  }
+  context.putImageData(pixels, 0, 0);
+  if (hasScreenTexture(preset)) drawScreenTexture(context, pixels, preset, settings.texture);
 }

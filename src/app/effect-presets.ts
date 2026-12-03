@@ -7,9 +7,11 @@ const preset = (name: string, family: EffectFamily, palette: string[], extra: Pa
   id: name.toLowerCase().replaceAll(" ", "-"), name, family, palette, ...extra,
 });
 export const effectTargets = { preset: "effect.preset", strength: "effect.strength", texture: "effect.texture" } as const;
+export const customDitherId = "custom-dither";
+export const effectDefaults = { preset: customDitherId, strength: 100, texture: 50 } as const;
 export const effectPresets: readonly EffectPreset[] = [
   { id: "original", name: "Original", family: "original" },
-  { id: "custom-dither", name: "Custom Dither", family: "dither" },
+  { id: customDitherId, name: "Custom Dither", family: "dither" },
   preset("Ink Facet", "glass", ["#12091c", "#a100bf", "#ff40ef"], { glass: 1, blur: 3 }),
   preset("Undergrowth", "grain", ["#0b1516", "#536046", "#c2c5ad"], { blur: 9, grain: 18 }),
   preset("Pewter Fade", "grain", ["#1f3659", "#8da9d2", "#e97754"], { blur: 18, grain: 11 }),
@@ -56,6 +58,12 @@ export const effectPresets: readonly EffectPreset[] = [
   preset("Sakura Grid", "halftone", ["#550537", "#e62582", "#ff9dc9"]),
   preset("Aurora Mesh", "mesh", ["#174a4c", "#88b6de", "#dff5ff"], { blur: 20, grain: 9 }),
 ];
+/** Resolves a stored look id, falling back to Custom Dither for unknown ids. */
 export function getEffectPreset(id: string): EffectPreset {
   return effectPresets.find((item) => item.id === id) ?? effectPresets[1];
+}
+
+/** ASCII and halftone looks redraw the treated grid as glyphs or dots. */
+export function hasScreenTexture(preset: EffectPreset): boolean {
+  return preset.family === "ascii" || preset.family === "halftone";
 }

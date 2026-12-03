@@ -2,12 +2,18 @@ import { defineToolcraft } from "@/toolcraft/runtime";
 
 import defaultPainting from "./assets/the-molo-venice.webp?inline";
 
-import { effectPresets, effectTargets } from "./effect-presets";
+import { customDitherId, effectDefaults, effectPresets, effectTargets } from "./effect-presets";
 
 import { appIdentity } from "./app-identity";
 import { defaults, ditherTargets, sourceTarget } from "./dither-settings";
 
 const always = { mode: "always" } as const;
+const whenLookApplied = { mode: "conditional", all: [{ target: effectTargets.preset, notEquals: "original" }] } as const;
+const whenCustomDither = { mode: "conditional", all: [{ target: effectTargets.preset, equals: customDitherId }] } as const;
+const whenPresetLook = {
+  mode: "conditional",
+  all: [{ target: effectTargets.preset, notOneOf: ["original", customDitherId] }],
+} as const;
 const appearance = {
   applicability: always,
   performanceRole: "responsiveness",
@@ -60,24 +66,24 @@ const studioSchema = defineToolcraft({
             preset: {
               ...appearance, type: "select", label: "Look",
               description: "45 reference-inspired treatments, plus the original image and custom dithering. Motion references are rendered as still-image treatments.",
-              target: effectTargets.preset, defaultValue: "custom-dither",
+              target: effectTargets.preset, defaultValue: effectDefaults.preset,
               options: effectPresets.map((item) => ({ label: item.name, value: item.id })),
               semanticGroup: "look",
             },
             strength: {
               ...appearance, type: "slider", label: "Strength", target: effectTargets.strength,
-              defaultValue: 100, min: 0, max: 100, step: 1, unit: "%", sliderValueKind: "continuous",
-              semanticGroup: "look", applicability: { mode: "conditional", all: [{ target: effectTargets.preset, notEquals: "original" }] },
+              defaultValue: effectDefaults.strength, min: 0, max: 100, step: 1, unit: "%", sliderValueKind: "continuous",
+              semanticGroup: "look", applicability: whenLookApplied,
             },
             texture: {
               ...appearance, type: "slider", label: "Texture scale", target: effectTargets.texture,
-              defaultValue: 50, min: 0, max: 100, step: 1, unit: "%", sliderValueKind: "continuous",
-              semanticGroup: "look", applicability: { mode: "conditional", all: [{ target: effectTargets.preset, notOneOf: ["original", "custom-dither"] }] },
+              defaultValue: effectDefaults.texture, min: 0, max: 100, step: 1, unit: "%", sliderValueKind: "continuous",
+              semanticGroup: "look", applicability: whenPresetLook,
             },
             algorithm: {
               ...appearance,
               semanticGroup: "look",
-              applicability: { mode: "conditional", all: [{ target: effectTargets.preset, equals: "custom-dither" }] },
+              applicability: whenCustomDither,
               type: "select",
               label: "Pattern",
               description: "Ordered makes a regular grid. Floyd–Steinberg follows detail. Atkinson gives a lighter retro texture.",
@@ -92,7 +98,7 @@ const studioSchema = defineToolcraft({
             pixelSize: {
               ...appearance,
               semanticGroup: "look",
-              applicability: { mode: "conditional", all: [{ target: effectTargets.preset, equals: "custom-dither" }] },
+              applicability: whenCustomDither,
               type: "slider",
               label: "Pixel size",
               description: "Increase to make the dither cells coarser.",
@@ -109,7 +115,7 @@ const studioSchema = defineToolcraft({
             contrast: {
               ...appearance,
               semanticGroup: "look",
-              applicability: { mode: "conditional", all: [{ target: effectTargets.preset, notEquals: "original" }] },
+              applicability: whenLookApplied,
               type: "slider",
               label: "Contrast",
               description: "Push tones away from or toward the midpoint before dithering.",
@@ -123,7 +129,7 @@ const studioSchema = defineToolcraft({
             },
             shadow: {
               ...appearance,
-              applicability: { mode: "conditional", all: [{ target: effectTargets.preset, equals: "custom-dither" }] },
+              applicability: whenCustomDither,
               type: "color",
               label: "Shadows",
               target: ditherTargets.shadow,
@@ -132,7 +138,7 @@ const studioSchema = defineToolcraft({
             },
             highlight: {
               ...appearance,
-              applicability: { mode: "conditional", all: [{ target: effectTargets.preset, equals: "custom-dither" }] },
+              applicability: whenCustomDither,
               type: "color",
               label: "Highlights",
               target: ditherTargets.highlight,
